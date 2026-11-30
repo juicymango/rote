@@ -288,11 +288,21 @@ export default function SessionPage() {
         throw new Error("Failed to postpone card");
       }
 
-      const updatedCard = (await res.json()) as Item;
-      const newPool = [...pool];
-      newPool[currentIndex] = { ...card, ...updatedCard };
+      await res.json();
+
+      // A postponed card is no longer part of this session's active pool.
+      // Promote one prefetched card so the active pool keeps its size when
+      // there is still a pending card available.
+      const newPool = pool.filter((item) => item.id !== card.id);
+      let newPending = [...pending];
+      if (newPending.length > 0) {
+        const [nextCard, ...rest] = newPending;
+        newPool.push(nextCard);
+        newPending = rest;
+      }
+
       const newAllSessionCards = new Map(allSessionCards);
-      newAllSessionCards.set(card.id, newPool[currentIndex]);
+      newAllSessionCards.delete(card.id);
       setAllSessionCards(newAllSessionCards);
 
       // A postpone is not a review outcome. Remove an earlier outcome for this
@@ -300,7 +310,16 @@ export default function SessionPage() {
       const newResults = new Map(results);
       newResults.delete(card.id);
       setResults(newResults);
-      advanceCard(newPool, [...pending], newResults, card.id, false);
+
+      const newCorrect = new Map(sessionCorrect);
+      newCorrect.delete(card.id);
+      setSessionCorrect(newCorrect);
+
+      const newForgotCount = new Map(sessionForgotCount);
+      newForgotCount.delete(card.id);
+      setSessionForgotCount(newForgotCount);
+
+      advanceCard(newPool, newPending, newResults, card.id, true);
     } catch {
       setPostponeError("Card could not be postponed. Please try again.");
     } finally {

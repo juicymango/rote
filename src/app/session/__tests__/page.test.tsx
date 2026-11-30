@@ -157,7 +157,7 @@ describe("SessionPage", () => {
     expect(screen.queryByRole("button", { name: /show answer/i })).not.toBeInTheDocument();
   });
 
-  it("defaults postponement to three days and promotes a new card", async () => {
+  it("defaults postponement to three days and completes after the last new card", async () => {
     const card = makeCard("1");
     const updatedCard = {
       ...card,
@@ -187,7 +187,98 @@ describe("SessionPage", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ days: 3 }),
     });
-    expect(screen.getByRole("button", { name: /show answer/i })).toBeInTheDocument();
+    expect(screen.getByText(/session complete/i)).toBeInTheDocument();
+  });
+
+  it("removes a postponed new card from the current pool", async () => {
+    const cards = [makeCard("1"), makeCard("2")];
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => cards,
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ...cards[0], consecutive_correct: 1 }),
+      } as Response);
+
+    await renderAndStart();
+    await waitFor(() => {
+      expect(screen.queryByText("Key 1") || screen.queryByText("Key 2")).toBeInTheDocument();
+    });
+
+    const postponedKey = screen.getByText(/Key [12]/).textContent;
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Postpone" }));
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText(postponedKey ?? "")).not.toBeInTheDocument();
+    });
+    expect(screen.getByText(/1 card remaining/i)).toBeInTheDocument();
+  });
+
+  it("removes a postponed old card from the current pool", async () => {
+    const cards = [
+      makeCard("1", { consecutive_correct: 3 }),
+      makeCard("2", { consecutive_correct: 3 }),
+    ];
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => cards,
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => cards[0],
+      } as Response);
+
+    await renderAndStart();
+    await waitFor(() => {
+      expect(screen.queryByText("Key 1") || screen.queryByText("Key 2")).toBeInTheDocument();
+    });
+
+    const postponedKey = screen.getByText(/Key [12]/).textContent;
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Postpone" }));
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText(postponedKey ?? "")).not.toBeInTheDocument();
+    });
+    expect(screen.getByText(/1 card remaining/i)).toBeInTheDocument();
+  });
+
+  it("promotes a pending card after postponing the current card", async () => {
+    const cards = [makeCard("1"), makeCard("2"), makeCard("3")];
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => cards,
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ...cards[0], consecutive_correct: 1 }),
+      } as Response);
+
+    render(<SessionPage />);
+    const countInputs = screen.getAllByRole("spinbutton");
+    fireEvent.change(countInputs[0], { target: { value: "1" } });
+    fireEvent.change(countInputs[1], { target: { value: "0" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /start session/i }));
+    });
+
+    await waitFor(() => expect(screen.getByText("Key 1")).toBeInTheDocument());
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Postpone" }));
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText("Key 1")).not.toBeInTheDocument();
+      expect(screen.getByText(/1 card remaining/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText("Key 2")).toBeInTheDocument();
   });
 
   it("sends a selected postponement period for an old card", async () => {
@@ -244,8 +335,6 @@ describe("SessionPage", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Postpone" }));
     });
-    fireEvent.click(screen.getByRole("button", { name: /end session/i }));
-
     expect(screen.getByText(/session complete/i)).toBeInTheDocument();
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });

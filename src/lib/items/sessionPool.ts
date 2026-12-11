@@ -2,6 +2,7 @@ export interface Item {
   id: string;
   key: string;
   value: string;
+  wordbook_id?: string;
   next_review_at: string;
   interval_days: number;
   consecutive_correct: number;

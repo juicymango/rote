@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 
 interface ItemRowProps {
   id: string;
+  wordbookId?: string;
   itemKey: string;
   value: string;
   createdAt: string;
@@ -15,6 +16,7 @@ interface ItemRowProps {
 
 export default function ItemRow({
   id,
+  wordbookId,
   itemKey,
   value,
   createdAt,
@@ -27,7 +29,8 @@ export default function ItemRow({
 
   async function handleDelete() {
     if (!window.confirm(`Delete "${itemKey}"?`)) return;
-    await fetch(`/api/items/${id}`, { method: "DELETE" });
+    const query = wordbookId ? `?wordbook_id=${encodeURIComponent(wordbookId)}` : "";
+    await fetch(`/api/items/${id}${query}`, { method: "DELETE" });
     if (onDeleted) {
       onDeleted();
     } else {
@@ -36,7 +39,8 @@ export default function ItemRow({
   }
 
   function handleEdit() {
-    router.push(`/items/${id}/edit`);
+    const query = wordbookId ? `?wordbook_id=${encodeURIComponent(wordbookId)}` : "";
+    router.push(`/items/${id}/edit${query}`);
   }
 
   const valuePreview = value.length > 80 ? value.slice(0, 80) + "…" : value;

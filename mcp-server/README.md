@@ -22,15 +22,15 @@ Set the following environment variables before starting the server:
 
 | Tool | Description |
 |---|---|
-| `add_item` | Create a flashcard item, or merge its value into an existing item with the same key |
-| `bulk_import` | Import multiple items from a markdown string (`# heading` → key, content → value); the MCP converts it to the API's `items` array |
-| `list_items` | List all items, with optional `limit` and substring `filter` |
+| `add_item` | Create a flashcard item, or merge its value into an existing item with the same key in the selected wordbook; optional `wordbook_id` defaults to the current default wordbook |
+| `bulk_import` | Import multiple items from a markdown string (`# heading` → key, content → value) into the selected wordbook |
+| `list_items` | List items from the selected wordbook, with optional `limit`, substring `filter`, and `wordbook_id` |
 | `get_item` | Fetch a single item by UUID |
-| `update_item` | Update fields of an existing item (`key`, `value`, `next_review_at`, `interval_days`, `consecutive_correct`) |
-| `postpone_item` | Postpone an item by 1–365 days (default 3); new cards move to the old-card pool |
-| `delete_item` | Delete an item by UUID |
+| `update_item` | Update fields of an existing item (`key`, `value`, `next_review_at`, `interval_days`, `consecutive_correct`, optional `wordbook_id`) |
+| `postpone_item` | Postpone an item in the selected wordbook by 1–365 days (default 3); optional `wordbook_id` defaults to the current default wordbook |
+| `delete_item` | Delete an item by UUID from the selected wordbook |
 | `get_due_items` | Get a shuffled session pool of due and new items for review (`old` and `new` count params) |
-| `get_stats` | Compute summary statistics: total items, items due today, average interval |
+| `get_stats` | Compute summary statistics for the default or explicitly selected wordbook: total items, items due today, average interval |
 
 ## Usage
 

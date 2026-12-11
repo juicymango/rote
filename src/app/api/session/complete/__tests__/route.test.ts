@@ -10,16 +10,29 @@ jest.mock("@/lib/supabase/server", () => {
   };
 });
 
+jest.mock("@/lib/wordbooks/resolve", () => ({
+  resolveWordbook: jest.fn().mockResolvedValue({
+    id: "wordbook-1",
+    user_id: "user-1",
+    name: "Default",
+    isDefault: true,
+  }),
+  wordbookErrorResponse: jest.fn().mockReturnValue(null),
+}));
+
 import { POST } from "../route";
 import { createClient } from "@/lib/supabase/server";
 
 const mockCreateClient = jest.mocked(createClient);
 
 function makeUpdateMock(updateError: Error | null = null) {
-  const mockEqUserId = jest.fn().mockResolvedValue({ error: updateError });
+  const mockEqWordbook = jest.fn().mockResolvedValue({ error: updateError });
+  const mockEqUserId = jest
+    .fn()
+    .mockReturnValue({ eq: mockEqWordbook });
   const mockEqId = jest.fn().mockReturnValue({ eq: mockEqUserId });
   const mockUpdate = jest.fn().mockReturnValue({ eq: mockEqId });
-  return { mockUpdate, mockEqId, mockEqUserId };
+  return { mockUpdate, mockEqId, mockEqUserId, mockEqWordbook };
 }
 
 describe("POST /api/session/complete", () => {

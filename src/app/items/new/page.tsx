@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import MarkdownValue from "@/components/items/MarkdownValue";
@@ -12,6 +12,11 @@ export default function NewItemPage() {
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [wordbookId, setWordbookId] = useState("");
+
+  useEffect(() => {
+    setWordbookId(new URLSearchParams(window.location.search).get("wordbook_id") ?? "");
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -31,7 +36,11 @@ export default function NewItemPage() {
       const res = await fetch("/api/items", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key: key.trim(), value: value.trim() }),
+        body: JSON.stringify({
+          key: key.trim(),
+          value: value.trim(),
+          ...(wordbookId ? { wordbook_id: wordbookId } : {}),
+        }),
       });
       if (!res.ok) {
         const msg = await res.text();
@@ -39,7 +48,7 @@ export default function NewItemPage() {
         return;
       }
       trackEvent("item_created");
-      router.push("/items");
+      router.push(wordbookId ? `/items?wordbook_id=${encodeURIComponent(wordbookId)}` : "/items");
       router.refresh();
     } finally {
       setSubmitting(false);
@@ -50,7 +59,10 @@ export default function NewItemPage() {
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-2xl mx-auto px-4 py-8">
         <div className="flex items-center gap-4 mb-6">
-          <Link href="/items" className="text-gray-500 hover:text-gray-700">
+          <Link
+            href={wordbookId ? `/items?wordbook_id=${encodeURIComponent(wordbookId)}` : "/items"}
+            className="text-gray-500 hover:text-gray-700"
+          >
             ← Back
           </Link>
           <h1 className="text-2xl font-bold text-gray-900">Add Item</h1>

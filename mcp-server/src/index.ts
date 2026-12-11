@@ -12,6 +12,7 @@ interface Item {
   id: string;
   key: string;
   value: string;
+  wordbook_id?: string;
   next_review_at: string;
   interval_days: number;
   consecutive_correct: number;
@@ -74,11 +75,19 @@ export function createServer(roteClient: RoteClient): McpServer {
     {
       key: z.string().describe("The question / concept key"),
       value: z.string().describe("The answer / content value"),
+      wordbook_id: z
+        .string()
+        .optional()
+        .describe("Wordbook UUID (defaults to the current default wordbook)"),
     },
     async (args) => {
       const data = await roteClient.request("/api/items", {
         method: "POST",
-        body: JSON.stringify({ key: args.key, value: args.value }),
+        body: JSON.stringify({
+          key: args.key,
+          value: args.value,
+          ...(args.wordbook_id ? { wordbook_id: args.wordbook_id } : {}),
+        }),
       });
       return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
     }
@@ -90,19 +99,25 @@ export function createServer(roteClient: RoteClient): McpServer {
     "Import multiple flashcard items from a markdown string. Each # heading becomes a key; content under it becomes the value.",
     {
       markdown: z.string().describe("Markdown with # headings as keys"),
+      wordbook_id: z
+        .string()
+        .optional()
+        .describe("Wordbook UUID (defaults to the current default wordbook)"),
     },
     async (args) => {
       const items = parseMarkdownItems(args.markdown);
       const data = await roteClient.request("/api/items/bulk", {
         method: "POST",
-        body: JSON.stringify({ items }),
+        body: JSON.stringify({
+          items,
+          ...(args.wordbook_id ? { wordbook_id: args.wordbook_id } : {}),
+        }),
       });
       return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
     }
   );
 
   // ── list_items ──────────────────────────────────────────────────────────────
-  // @ts-expect-error The MCP SDK's Zod compatibility types exceed TypeScript's instantiation depth here.
   server.tool(
     "list_items",
     "List all flashcard items, optionally limited or filtered by key/value substring.",
@@ -117,9 +132,16 @@ export function createServer(roteClient: RoteClient): McpServer {
         .string()
         .optional()
         .describe("Substring to filter items by key or value (optional)"),
+      wordbook_id: z
+        .string()
+        .optional()
+        .describe("Wordbook UUID (defaults to the current default wordbook)"),
     },
     async (args) => {
-      let items = (await roteClient.request("/api/items")) as Item[];
+      const query = args.wordbook_id
+        ? `?wordbook_id=${encodeURIComponent(args.wordbook_id)}`
+        : "";
+      let items = (await roteClient.request(`/api/items${query}`)) as Item[];
 
       if (args.filter) {
         const lc = args.filter.toLowerCase();
@@ -175,6 +197,10 @@ export function createServer(roteClient: RoteClient): McpServer {
         .min(0)
         .optional()
         .describe("Override consecutive correct count (optional)"),
+      wordbook_id: z
+        .string()
+        .optional()
+        .describe("Wordbook UUID (defaults to the current default wordbook)"),
     },
     async (args) => {
       const { id, ...fields } = args;
@@ -199,11 +225,18 @@ export function createServer(roteClient: RoteClient): McpServer {
         .max(365)
         .optional()
         .describe("Days to postpone (default 3)"),
+      wordbook_id: z
+        .string()
+        .optional()
+        .describe("Wordbook UUID (defaults to the current default wordbook)"),
     },
     async (args) => {
       const data = await roteClient.request(`/api/items/${args.id}/postpone`, {
         method: "POST",
-        body: JSON.stringify({ days: args.days ?? 3 }),
+        body: JSON.stringify({
+          days: args.days ?? 3,
+          ...(args.wordbook_id ? { wordbook_id: args.wordbook_id } : {}),
+        }),
       });
       return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
     }
@@ -215,9 +248,16 @@ export function createServer(roteClient: RoteClient): McpServer {
     "Delete a flashcard item by its ID.",
     {
       id: z.string().describe("The item UUID"),
+      wordbook_id: z
+        .string()
+        .optional()
+        .describe("Wordbook UUID (defaults to the current default wordbook)"),
     },
     async (args) => {
-      await roteClient.request(`/api/items/${args.id}`, { method: "DELETE" });
+      const query = args.wordbook_id
+        ? `?wordbook_id=${encodeURIComponent(args.wordbook_id)}`
+        : "";
+      await roteClient.request(`/api/items/${args.id}${query}`, { method: "DELETE" });
       return { content: [{ type: "text", text: `Item ${args.id} deleted.` }] };
     }
   );
@@ -254,9 +294,17 @@ export function createServer(roteClient: RoteClient): McpServer {
   server.tool(
     "get_stats",
     "Get statistics: total items, items due today, and average interval.",
-    {},
-    async () => {
-      const items = (await roteClient.request("/api/items")) as Item[];
+    {
+      wordbook_id: z
+        .string()
+        .optional()
+        .describe("Wordbook UUID (defaults to the current default wordbook)"),
+    },
+    async (args) => {
+      const query = args.wordbook_id
+        ? `?wordbook_id=${encodeURIComponent(args.wordbook_id)}`
+        : "";
+      const items = (await roteClient.request(`/api/items${query}`)) as Item[];
       const today = new Date().toISOString().slice(0, 10);
 
       const total = items.length;

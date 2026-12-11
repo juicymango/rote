@@ -10,6 +10,16 @@ jest.mock("@/lib/supabase/server", () => {
   };
 });
 
+jest.mock("@/lib/wordbooks/resolve", () => ({
+  resolveWordbook: jest.fn().mockResolvedValue({
+    id: "wordbook-1",
+    user_id: "u1",
+    name: "Default",
+    isDefault: true,
+  }),
+  wordbookErrorResponse: jest.fn().mockReturnValue(null),
+}));
+
 jest.mock("@/lib/items/sessionPool", () => ({
   buildSessionPool: jest.fn((items: unknown[]) => items),
 }));
@@ -35,6 +45,16 @@ function makeItem(id: string) {
   };
 }
 
+function makeItemsQuery(items: unknown[]) {
+  const query = Object.assign(Promise.resolve({ data: items, error: null }), {
+    eq: jest.fn(),
+    order: jest.fn(),
+  });
+  query.eq.mockReturnValue(query);
+  query.order.mockReturnValue(query);
+  return query;
+}
+
 describe("GET /api/session", () => {
   it("returns 401 when unauthenticated", async () => {
     mockCreateClient.mockResolvedValue({
@@ -55,9 +75,7 @@ describe("GET /api/session", () => {
           .mockResolvedValue({ data: { user: { id: "u1" } } }),
       },
       from: jest.fn().mockReturnValue({
-        select: jest.fn().mockReturnValue({
-          order: jest.fn().mockResolvedValue({ data: items, error: null }),
-        }),
+        select: jest.fn().mockReturnValue(makeItemsQuery(items)),
       }),
     } as never);
 
@@ -78,9 +96,7 @@ describe("GET /api/session", () => {
           .mockResolvedValue({ data: { user: { id: "u1" } } }),
       },
       from: jest.fn().mockReturnValue({
-        select: jest.fn().mockReturnValue({
-          order: jest.fn().mockResolvedValue({ data: items, error: null }),
-        }),
+        select: jest.fn().mockReturnValue(makeItemsQuery(items)),
       }),
     } as never);
 

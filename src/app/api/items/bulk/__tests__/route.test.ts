@@ -10,6 +10,16 @@ jest.mock("@/lib/supabase/server", () => {
   };
 });
 
+jest.mock("@/lib/wordbooks/resolve", () => ({
+  resolveWordbook: jest.fn().mockResolvedValue({
+    id: "wordbook-1",
+    user_id: "user-1",
+    name: "Default",
+    isDefault: true,
+  }),
+  wordbookErrorResponse: jest.fn().mockReturnValue(null),
+}));
+
 import { POST } from "../route";
 import { createClient } from "@/lib/supabase/server";
 
@@ -19,7 +29,7 @@ const mockCreateClient = jest.mocked(createClient);
  * Builds a Supabase mock for the bulk route.
  *
  * The bulk route now:
- *   1. select("id, key, value").eq("user_id", ...) — fetch existing items
+ *   1. select("id, key, value").eq("user_id", ...).eq("wordbook_id", ...) — fetch existing items
  *   2. insert(rows) — for new items
  *   3. update({ value }).eq("id", ...) — for duplicate keys
  */
@@ -29,19 +39,30 @@ function makeSupabaseMock({
   dbError = null as { message: string } | null,
 } = {}) {
   // select().eq() — returns existing items list
-  const mockSelectEq = jest
+  const mockSelectEqWordbook = jest
     .fn()
     .mockResolvedValue({ data: existingItems, error: dbError });
-  const mockSelect = jest.fn().mockReturnValue({ eq: mockSelectEq });
+  const mockSelectEqUserId = jest
+    .fn()
+    .mockReturnValue({ eq: mockSelectEqWordbook });
+  const mockSelect = jest.fn().mockReturnValue({ eq: mockSelectEqUserId });
 
   // insert() — for new rows
   const mockInsert = jest
     .fn()
     .mockResolvedValue({ error: dbError, count: null });
 
-  // update().eq() — for merge updates
-  const mockUpdateEq = jest.fn().mockResolvedValue({ error: dbError });
-  const mockUpdate = jest.fn().mockReturnValue({ eq: mockUpdateEq });
+  // update().eq().eq().eq() — for merge updates
+  const mockUpdateEqWordbook = jest
+    .fn()
+    .mockResolvedValue({ error: dbError });
+  const mockUpdateEqUserId = jest
+    .fn()
+    .mockReturnValue({ eq: mockUpdateEqWordbook });
+  const mockUpdateEqId = jest
+    .fn()
+    .mockReturnValue({ eq: mockUpdateEqUserId });
+  const mockUpdate = jest.fn().mockReturnValue({ eq: mockUpdateEqId });
 
   return {
     auth: {
@@ -159,7 +180,7 @@ describe("POST /api/items/bulk", () => {
     // One update for dup, one insert for brand-new
     expect(mock._mockUpdate).toHaveBeenCalledWith({ value: "new\n\nold" });
     expect(mock._mockInsert).toHaveBeenCalledWith(
-      [{ key: "brand-new", value: "value", user_id: "user-1" }],
+      [{ key: "brand-new", value: "value", user_id: "user-1", wordbook_id: "wordbook-1" }],
       { count: "exact" }
     );
   });

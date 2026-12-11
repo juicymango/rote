@@ -6,6 +6,16 @@ jest.mock("@/lib/supabase/server", () => ({
   createClientForRequest: jest.fn(),
 }));
 
+jest.mock("@/lib/wordbooks/resolve", () => ({
+  resolveWordbook: jest.fn().mockResolvedValue({
+    id: "wordbook-1",
+    user_id: "user-1",
+    name: "Default",
+    isDefault: true,
+  }),
+  wordbookErrorResponse: jest.fn().mockReturnValue(null),
+}));
+
 import { POST } from "../route";
 import { createClientForRequest } from "@/lib/supabase/server";
 import { addPostponeDays } from "@/lib/items/postpone";
@@ -29,7 +39,10 @@ function makeSupabaseMock({
   const findMaybeSingle = jest
     .fn()
     .mockResolvedValue({ data: item, error: findError });
-  const findEqUser = jest.fn().mockReturnValue({ maybeSingle: findMaybeSingle });
+  const findEqWordbook = jest
+    .fn()
+    .mockReturnValue({ maybeSingle: findMaybeSingle });
+  const findEqUser = jest.fn().mockReturnValue({ eq: findEqWordbook });
   const findEqId = jest.fn().mockReturnValue({ eq: findEqUser });
   const select = jest.fn().mockReturnValue({ eq: findEqId });
 
@@ -37,7 +50,10 @@ function makeSupabaseMock({
     .fn()
     .mockResolvedValue({ data: updatedItem, error: updateError });
   const updateSelect = jest.fn().mockReturnValue({ single: updateSingle });
-  const updateEqUser = jest.fn().mockReturnValue({ select: updateSelect });
+  const updateEqWordbook = jest
+    .fn()
+    .mockReturnValue({ select: updateSelect });
+  const updateEqUser = jest.fn().mockReturnValue({ eq: updateEqWordbook });
   const updateEqId = jest.fn().mockReturnValue({ eq: updateEqUser });
   const update = jest.fn().mockReturnValue({ eq: updateEqId });
 

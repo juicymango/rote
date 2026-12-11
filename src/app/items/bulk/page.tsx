@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { parseMarkdownToItems, ParsedItem } from "@/lib/items/parseMarkdown";
@@ -17,6 +17,11 @@ export default function BulkImportPage() {
   const [importedCount, setImportedCount] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [wordbookId, setWordbookId] = useState("");
+
+  useEffect(() => {
+    setWordbookId(new URLSearchParams(window.location.search).get("wordbook_id") ?? "");
+  }, []);
 
   function handleParse() {
     const items = parseMarkdownToItems(markdown);
@@ -34,7 +39,10 @@ export default function BulkImportPage() {
       const res = await fetch("/api/items/bulk", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: selectedItems }),
+        body: JSON.stringify({
+          items: selectedItems,
+          ...(wordbookId ? { wordbook_id: wordbookId } : {}),
+        }),
       });
       if (!res.ok) {
         const msg = await res.text();
@@ -66,7 +74,7 @@ export default function BulkImportPage() {
             {importedCount} item{importedCount !== 1 ? "s" : ""} imported successfully.
           </p>
           <Link
-            href="/items"
+            href={wordbookId ? `/items?wordbook_id=${encodeURIComponent(wordbookId)}` : "/items"}
             className="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 font-medium"
           >
             View Items
@@ -157,7 +165,10 @@ export default function BulkImportPage() {
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-2xl mx-auto px-4 py-8">
         <div className="flex items-center gap-4 mb-6">
-          <Link href="/items" className="text-gray-500 hover:text-gray-700">
+          <Link
+            href={wordbookId ? `/items?wordbook_id=${encodeURIComponent(wordbookId)}` : "/items"}
+            className="text-gray-500 hover:text-gray-700"
+          >
             ← Back
           </Link>
           <h1 className="text-2xl font-bold text-gray-900">Bulk Import</h1>

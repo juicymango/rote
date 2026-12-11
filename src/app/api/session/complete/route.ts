@@ -1,6 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { computeIntervalUpdate, CardOutcome } from "@/lib/items/spacedRepetition";
+import {
+  resolveWordbook,
+  wordbookErrorResponse,
+} from "@/lib/wordbooks/resolve";
 
 interface ResultEntry {
   id: string;
@@ -23,6 +27,13 @@ export async function POST(request: Request) {
 
   if (!Array.isArray(results) || results.length === 0) {
     return new NextResponse("results array is required", { status: 400 });
+  }
+
+  let wordbook;
+  try {
+    wordbook = await resolveWordbook(supabase, user.id, body?.wordbook_id);
+  } catch (error: unknown) {
+    return wordbookErrorResponse(error) ?? new NextResponse("Database error", { status: 500 });
   }
 
   const today = new Date();
@@ -52,6 +63,7 @@ export async function POST(request: Request) {
           })
           .eq("id", id)
           .eq("user_id", user.id)
+          .eq("wordbook_id", wordbook.id)
       ).then(({ error }) => {
         if (error) throw error;
       })

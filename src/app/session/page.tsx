@@ -53,6 +53,7 @@ export default function SessionPage() {
   const [fetchNew, setFetchNew] = useState(DEFAULT_FETCH_NEW_COUNT);
   const [pool, setPool] = useState<Item[]>([]);
   const [pending, setPending] = useState<Item[]>([]);
+  const [sessionWordbookId, setSessionWordbookId] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answerRevealed, setAnswerRevealed] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -97,7 +98,10 @@ export default function SessionPage() {
         method: "POST",
         keepalive: true,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ results: Array.from(results.values()) }),
+        body: JSON.stringify({
+          results: Array.from(results.values()),
+          ...(sessionWordbookId ? { wordbook_id: sessionWordbookId } : {}),
+        }),
       })
         .then((response) => {
           if (!response.ok) {
@@ -115,7 +119,7 @@ export default function SessionPage() {
         });
     }, 30000);
     return () => clearInterval(id);
-  }, [phase, results]);
+  }, [phase, results, sessionWordbookId]);
 
   useEffect(() => {
     if (phase !== "loading") return;
@@ -134,6 +138,7 @@ export default function SessionPage() {
         // Split into initial pool (up to maxOld+maxNew) and any pending remainder
         const initialPool = data.slice(0, maxOld + maxNew);
         const initialPending = data.slice(maxOld + maxNew);
+        setSessionWordbookId(data[0]?.wordbook_id ?? null);
         setPool(initialPool);
         setPending(initialPending);
         setAllSessionCards(new Map(data.map((item) => [item.id, item])));
@@ -192,7 +197,10 @@ export default function SessionPage() {
       const response = await fetch("/api/session/complete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ results: finalResults }),
+        body: JSON.stringify({
+          results: finalResults,
+          ...(sessionWordbookId ? { wordbook_id: sessionWordbookId } : {}),
+        }),
       });
 
       if (response.ok) {
@@ -206,7 +214,7 @@ export default function SessionPage() {
 
     trackEvent("session_save_failed");
     setSaveError("Review progress could not be saved. Please try again.");
-  }, [results, nextReviewOverrides]);
+  }, [results, nextReviewOverrides, sessionWordbookId]);
 
   function advanceCard(
     newPool: Item[],
@@ -249,12 +257,17 @@ export default function SessionPage() {
   async function handleSaveEdit() {
     if (pool.length === 0) return;
     const card = pool[currentIndex];
+    const wordbookId = card.wordbook_id ?? sessionWordbookId;
     setSaving(true);
     try {
       const res = await fetch(`/api/items/${card.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key: card.key, value: editedValue }),
+        body: JSON.stringify({
+          key: card.key,
+          value: editedValue,
+          ...(wordbookId ? { wordbook_id: wordbookId } : {}),
+        }),
       });
       if (!res.ok) {
         alert("Failed to save changes");
@@ -274,6 +287,7 @@ export default function SessionPage() {
   async function handlePostpone() {
     if (pool.length === 0 || postponing) return;
     const card = pool[currentIndex];
+    const wordbookId = card.wordbook_id ?? sessionWordbookId;
     setPostponing(true);
     setPostponeError(null);
 
@@ -281,7 +295,10 @@ export default function SessionPage() {
       const res = await fetch(`/api/items/${card.id}/postpone`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ days: postponeDays }),
+        body: JSON.stringify({
+          days: postponeDays,
+          ...(wordbookId ? { wordbook_id: wordbookId } : {}),
+        }),
       });
 
       if (!res.ok) {

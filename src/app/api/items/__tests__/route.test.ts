@@ -10,6 +10,16 @@ jest.mock("@/lib/supabase/server", () => {
   };
 });
 
+jest.mock("@/lib/wordbooks/resolve", () => ({
+  resolveWordbook: jest.fn().mockResolvedValue({
+    id: "wordbook-1",
+    user_id: "user-1",
+    name: "Default",
+    isDefault: true,
+  }),
+  wordbookErrorResponse: jest.fn().mockReturnValue(null),
+}));
+
 import { GET, POST } from "../route";
 import { DELETE, PUT } from "../[id]/route";
 import { createClient } from "@/lib/supabase/server";
@@ -40,9 +50,12 @@ function makeSupabaseMock({
     .fn()
     .mockResolvedValue({ data: updateData, error: dbError });
   const mockUpdateSelect = jest.fn().mockReturnValue({ single: mockUpdateSingle });
-  const mockUpdateEqUserId = jest
+  const mockUpdateEqWordbook = jest
     .fn()
     .mockReturnValue({ select: mockUpdateSelect });
+  const mockUpdateEqUserId = jest
+    .fn()
+    .mockReturnValue({ eq: mockUpdateEqWordbook });
   const mockUpdateEqId = jest.fn().mockReturnValue({ eq: mockUpdateEqUserId });
   const mockUpdate = jest.fn().mockReturnValue({ eq: mockUpdateEqId });
 
@@ -59,16 +72,25 @@ function makeSupabaseMock({
     .fn()
     .mockResolvedValue(listResult);
   const listQuery = Object.assign(Promise.resolve(listResult), {
+    eq: jest.fn(),
     order: jest.fn(),
     range: mockRange,
   });
+  listQuery.eq.mockReturnValue(listQuery);
   listQuery.order.mockReturnValue(listQuery);
   const mockSelectQ = jest.fn().mockReturnValue(listQuery);
 
   // For DELETE: delete().eq()
-  const mockDelete = jest.fn().mockReturnValue({
-    eq: jest.fn().mockResolvedValue({ error: dbError }),
-  });
+  const mockDeleteEqWordbook = jest
+    .fn()
+    .mockResolvedValue({ error: dbError });
+  const mockDeleteEqUserId = jest
+    .fn()
+    .mockReturnValue({ eq: mockDeleteEqWordbook });
+  const mockDeleteEqId = jest
+    .fn()
+    .mockReturnValue({ eq: mockDeleteEqUserId });
+  const mockDelete = jest.fn().mockReturnValue({ eq: mockDeleteEqId });
 
   // For duplicate-key check: select().eq().eq().neq().maybySingle()
   // Also used by POST single create duplicate check: select().eq().eq().maybySingle()
@@ -80,7 +102,10 @@ function makeSupabaseMock({
     neq: mockDupNeq,
     maybeSingle: mockMaybeSingle,
   });
-  const mockDupEqUserId = jest.fn().mockReturnValue({ eq: mockDupEqKey });
+  const mockDupEqWordbook = jest.fn().mockReturnValue({ eq: mockDupEqKey });
+  const mockDupEqUserId = jest
+    .fn()
+    .mockReturnValue({ eq: mockDupEqWordbook });
   const mockDupSelect = jest.fn().mockReturnValue({ eq: mockDupEqUserId });
 
   return {

@@ -7,6 +7,7 @@ import MarkdownValue from "@/components/items/MarkdownValue";
 
 interface Item {
   id: string;
+  wordbook_id?: string;
   key: string;
   value: string;
   next_review_at: string;
@@ -20,6 +21,9 @@ interface EditItemFormProps {
 
 export default function EditItemForm({ item }: EditItemFormProps) {
   const router = useRouter();
+  const itemsHref = item.wordbook_id
+    ? `/items?wordbook_id=${encodeURIComponent(item.wordbook_id)}`
+    : "/items";
   const [key, setKey] = useState(item.key);
   const [value, setValue] = useState(item.value);
   const [nextReviewAt, setNextReviewAt] = useState(item.next_review_at);
@@ -51,6 +55,7 @@ export default function EditItemForm({ item }: EditItemFormProps) {
         body: JSON.stringify({
           key: key.trim(),
           value: value.trim(),
+          ...(item.wordbook_id ? { wordbook_id: item.wordbook_id } : {}),
           next_review_at: nextReviewAt,
           interval_days: parseInt(intervalDays, 10),
           consecutive_correct: parseInt(consecutiveCorrect, 10),
@@ -65,7 +70,7 @@ export default function EditItemForm({ item }: EditItemFormProps) {
         setError(msg || "Failed to update item.");
         return;
       }
-      router.push("/items");
+      router.push(itemsHref);
       router.refresh();
     } finally {
       setSubmitting(false);
@@ -76,7 +81,7 @@ export default function EditItemForm({ item }: EditItemFormProps) {
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-2xl mx-auto px-4 py-8">
         <div className="flex items-center gap-4 mb-6">
-          <Link href="/items" className="text-gray-500 hover:text-gray-700">
+          <Link href={itemsHref} className="text-gray-500 hover:text-gray-700">
             ← Back
           </Link>
           <h1 className="text-2xl font-bold text-gray-900">Edit Item</h1>

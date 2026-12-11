@@ -46,11 +46,18 @@ describe("ItemsPage", () => {
   });
 
   it("renders the first page of items", async () => {
+    const wordbooks = [{ id: "wordbook-1", name: "Default", is_default: true, item_count: 2 }];
     const items = [
       { id: "1", key: "Question 1", value: "Answer 1", created_at: "2026-03-01T00:00:00Z", next_review_at: "2026-03-01", interval_days: 1, consecutive_correct: 0 },
       { id: "2", key: "Question 2", value: "Answer 2", created_at: "2026-03-02T00:00:00Z", next_review_at: "2026-03-02", interval_days: 2, consecutive_correct: 1 },
     ];
-    mockFetch.mockResolvedValue({
+    mockFetch
+      .mockResolvedValueOnce({
+        status: 200,
+        ok: true,
+        json: async () => wordbooks,
+      })
+      .mockResolvedValueOnce({
       status: 200,
       ok: true,
       json: async () => ({ items, page: 1, pageSize: 50, total: 2, hasNext: false }),
@@ -61,11 +68,22 @@ describe("ItemsPage", () => {
       expect(screen.getByText("My Items")).toBeInTheDocument();
       expect(screen.getAllByTestId("item-row")).toHaveLength(2);
     });
-    expect(mockFetch).toHaveBeenCalledWith("/api/items?page=1&pageSize=50");
+    expect(mockFetch).toHaveBeenNthCalledWith(
+      2,
+      "/api/items?wordbook_id=wordbook-1&page=1&pageSize=50"
+    );
   });
 
   it("shows empty state message when no items", async () => {
-    mockFetch.mockResolvedValue({
+    mockFetch
+      .mockResolvedValueOnce({
+        status: 200,
+        ok: true,
+        json: async () => [
+          { id: "wordbook-1", name: "Default", is_default: true, item_count: 0 },
+        ],
+      })
+      .mockResolvedValueOnce({
       status: 200,
       ok: true,
       json: async () => ({ items: [], page: 1, pageSize: 50, total: 0, hasNext: false }),
@@ -78,7 +96,15 @@ describe("ItemsPage", () => {
   });
 
   it("shows Start Session, Add Item, and Bulk Import links", async () => {
-    mockFetch.mockResolvedValue({
+    mockFetch
+      .mockResolvedValueOnce({
+        status: 200,
+        ok: true,
+        json: async () => [
+          { id: "wordbook-1", name: "Default", is_default: true, item_count: 0 },
+        ],
+      })
+      .mockResolvedValueOnce({
       status: 200,
       ok: true,
       json: async () => ({ items: [], page: 1, pageSize: 50, total: 0, hasNext: false }),
@@ -96,6 +122,13 @@ describe("ItemsPage", () => {
     const firstPageItem = { id: "1", key: "Question 1", value: "Answer 1" };
     const secondPageItem = { id: "51", key: "Question 51", value: "Answer 51" };
     mockFetch
+      .mockResolvedValueOnce({
+        status: 200,
+        ok: true,
+        json: async () => [
+          { id: "wordbook-1", name: "Default", is_default: true, item_count: 51 },
+        ],
+      })
       .mockResolvedValueOnce({
         status: 200,
         ok: true,
@@ -128,7 +161,10 @@ describe("ItemsPage", () => {
     await waitFor(() => {
       expect(screen.getByText("Question 51")).toBeInTheDocument();
     });
-    expect(mockFetch).toHaveBeenNthCalledWith(2, "/api/items?page=2&pageSize=50");
+    expect(mockFetch).toHaveBeenNthCalledWith(
+      3,
+      "/api/items?wordbook_id=wordbook-1&page=2&pageSize=50"
+    );
   });
 
   it("redirects to /auth/login when fetch returns 401", async () => {
